@@ -1,0 +1,66 @@
+### GET all Budgets
+GET http://localhost:4004/odata/v4/budget/Budgets
+Accept: application/json
+
+### POST a Budget
+POST http://localhost:4004/odata/v4/budget/Budgets
+Content-Type: application/json
+
+{
+  "ProjectID": "P101",
+  "Department": "Finance",
+  "AllocatedBudget": 100000,
+  "TimePeriod": "2025-Q3"
+  "ProjectManagerEmail": "priyaa0982@gmail.com"
+}
+
+### PATCH (Update) a Budget
+PATCH http://localhost:4004/odata/v4/budget/Budgets(ProjectID='P101')
+Content-Type: application/json
+
+{
+  "ProjectManagerEmail": "priyaa0982@gmail.com"
+}
+
+### DELETE a Budget
+DELETE http://localhost:4004/odata/v4/budget/Budgets(ProjectID='P101')
+
+
+### GET all Spend records
+GET http://localhost:4004/odata/v4/budget/Spend
+Accept: application/json
+
+### POST a Spend record
+POST http://localhost:4004/odata/v4/budget/Spend
+Content-Type: application/json
+
+{
+  "ID": 19,
+  "ProjectID": "P101",
+  "Date": "2025-07-01",
+  "AmountSpent": 15000
+}
+
+### PATCH Spend (update amount)
+PATCH http://localhost:4004/odata/v4/budget/Spend(ID=1)
+Content-Type: application/json
+
+{
+  "AmountSpent": 18000
+}
+
+### DELETE Spend
+DELETE http://localhost:4004/odata/v4/budget/Spend(ID=19)
+
+
+### GET Predictions
+GET http://localhost:4004/odata/v4/budget/Predictions
+Accept: application/json
+
+### POST action to trigger analyzeOverspend (AI prediction)
+POST http://localhost:4004/odata/v4/budget/analyzeOverspend
+Content-Type: application/json
+
+{
+  "projectID": "P001"
+}

@@ -1,0 +1,104 @@
+<mvc:View controllerName="budget.alert.budget.controller.BudgetAlert"
+    xmlns:mvc="sap.ui.core.mvc"
+    xmlns="sap.m"
+    xmlns:core="sap.ui.core">
+    
+    <Page id="budgetPage" title="Budget Overspend Alert System" showNavButton="false">
+        <content>
+            <VBox id="mainVBox" class="sapUiSmallMargin">
+                
+                <!-- Search Bar -->
+                <Panel id="searchPanel" headerText="Search and Filter" expandable="true" expanded="true" class="sapUiResponsiveMargin">
+                    <content>
+                        <HBox id="searchBox" class="sapUiTinyMargin">
+                            <VBox id="searchFields" class="sapUiMediumMarginEnd">
+                                <Label id="searchProjectLabel" text="Project ID:" />
+                                <Input id="searchProjectInput" placeholder="Enter Project ID..." change="onSearch" />
+                            </VBox>
+                            <VBox id="searchDeptFields" class="sapUiMediumMarginEnd">
+                                <Label id="searchDeptLabel" text="Department:" />
+                                <Input id="searchDeptInput" placeholder="Enter Department..." change="onSearch" />
+                            </VBox>
+                            <VBox id="searchPeriodFields" class="sapUiMediumMarginEnd">
+                                <Label id="searchPeriodLabel" text="Time Period:" />
+                                <Input id="searchPeriodInput" placeholder="Enter Time Period..." change="onSearch" />
+                            </VBox>
+                            <VBox id="searchButtonBox" class="sapUiTinyMarginTop">
+                                <Button id="searchBtn" text="Search" icon="sap-icon://search" press="onSearch" type="Emphasized" />
+                                <Button id="clearSearchBtn" text="Clear" icon="sap-icon://clear-filter" press="onClearSearch" />
+                            </VBox>
+                        </HBox>
+                    </content>
+                </Panel>
+                
+                <!-- Action Buttons -->
+                <HBox id="actionButtonsBox" class="sapUiTinyMarginBottom">
+                    <Button id="createBtn" text="Add" icon="sap-icon://add" press="onCreate" type="Emphasized" />
+                    <Button id="editBtn" text="Edit" icon="sap-icon://edit" press="onEdit" enabled="false" class="sapUiTinyMarginBegin" />
+                    <Button id="deleteBtn" text="Delete" icon="sap-icon://delete" press="onDelete" enabled="false" type="Reject" class="sapUiTinyMarginBegin" />
+                    <Button id="analyzeBtn" text="Analyze Risk" icon="sap-icon://business-objects-experience" press="onAnalyze" enabled="false" class="sapUiTinyMarginBegin" />
+                </HBox>
+
+                <!-- Budget Table -->
+                <Table id="budgetTable" items="{/Budgets}" mode="SingleSelectMaster" selectionChange="onSelectionChange">
+                    <columns>
+                        <Column id="colProjectID">
+                            <Text id="txtColProjectID" text="Project ID" />
+                        </Column>
+                        <Column id="colDepartment">
+                            <Text id="txtColDepartment" text="Department" />
+                        </Column>
+                        <Column id="colBudget">
+                            <Text id="txtColBudget" text="Allocated Budget" />
+                        </Column>
+                        <Column id="colTimePeriod">
+                            <Text id="txtColTimePeriod" text="Time Period" />
+                        </Column>
+                        <Column id="colEmail">
+                            <Text id="txtColEmail" text="Project Manager Email" />
+                        </Column>
+                    </columns>
+
+                    <items>
+                        <ColumnListItem id="budgetRowTemplate">
+                            <cells>
+                                <Text id="txtProjectID" text="{ProjectID}" />
+                                <Text id="txtDepartment" text="{Department}" />
+                                <Text id="txtAllocatedBudget" text="{AllocatedBudget}" />
+                                <Text id="txtTimePeriod" text="{TimePeriod}" />
+                                <Text id="txtEmail" text="{ProjectManagerEmail}" />
+                            </cells>
+                        </ColumnListItem>
+                    </items>
+                </Table>
+            </VBox>
+        </content>
+    </Page>
+
+    <!-- Create/Edit Dialog -->
+    <Dialog id="budgetDialog" title="Budget Details" contentWidth="400px">
+        <content>
+            <VBox id="dialogFormVBox" class="sapUiMediumMargin">
+                <Label id="projectIdLabel" text="Project ID:" />
+                <Input id="projectIdInput" value="{dialog>/ProjectID}" />
+                
+                <Label id="departmentLabel" text="Department:" class="sapUiTinyMarginTop" />
+                <Input id="departmentInput" value="{dialog>/Department}" />
+                
+                <Label id="budgetLabel" text="Allocated Budget:" class="sapUiTinyMarginTop" />
+                <Input id="budgetInput" value="{dialog>/AllocatedBudget}" type="Number" />
+                
+                <Label id="timePeriodLabel" text="Time Period:" class="sapUiTinyMarginTop" />
+                <Input id="timePeriodInput" value="{dialog>/TimePeriod}" />
+                
+                <Label id="emailLabel" text="Project Manager Email:" class="sapUiTinyMarginTop" />
+                <Input id="emailInput" value="{dialog>/ProjectManagerEmail}" type="Email" />
+            </VBox>
+        </content>
+        <buttons>
+            <Button id="saveBtn" text="Save" press="onSave" type="Emphasized" />
+            <Button id="cancelBtn" text="Cancel" press="onCancel" />
+        </buttons>
+    </Dialog>
+
+</mvc:View>
