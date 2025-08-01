@@ -1,7 +1,27 @@
 <mvc:View controllerName="budget.alert.budget.controller.App"
     displayBlock="true"
     xmlns:mvc="sap.ui.core.mvc"
-    xmlns="sap.m">
-    <App id="app">
+    xmlns="sap.m"
+    xmlns:f="sap.f"
+    xmlns:tnt="sap.tnt">
+
+    <f:ShellBar id="appShellBar"
+        title="Budget Overspend Alert System"
+        homeIcon="sap-icon://home"
+        showCopilot="false"
+        showSearch="false"
+        showNotifications="false"
+        showProductSwitcher="false"
+        class="sapUiMediumMarginBottom">
+        <f:profile>
+            <Avatar id="avatar"
+                displaySize="S"
+                press="onUserMenuPress"
+                tooltip="User Menu" />
+        </f:profile>
+    </f:ShellBar>
+
+    <App id="app" class="sapUiSizeCompact">
+        <!-- Pages will be added here by the router -->
     </App>
 </mvc:View>

@@ -3,14 +3,14 @@ const nodemailer = require('nodemailer');
 const transporter = nodemailer.createTransport({
   service: 'gmail',
   auth: {
-    user: process.env.EMAIL_SENDER,       // Your Gmail address
+    user: process.env.EMAIL_FROM,       // Your Gmail address
     pass: process.env.EMAIL_PASSWORD      // App password, not regular password
   }
 });
 
 module.exports = async function sendMail(to, prediction) {
   const mailOptions = {
-    from: process.env.EMAIL_SENDER,
+    from: process.env.EMAIL_FROM,
     to: to,
     subject: `🚨 Budget Overspend Risk Detected for Project`,
     text: `

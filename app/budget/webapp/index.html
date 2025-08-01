@@ -1,19 +1,16 @@
 <!DOCTYPE html>
-<html lang="en">
+<html>
 <head>
-    <meta charset="UTF-8">
+    <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta http-equiv="X-UA-Compatible" content="IE=edge">
-    <title>Alert-System</title>
-    <style>
-        html, body, body > div, #container, #container-uiarea {
-            height: 100%;
-        }
-    </style>
+    <title>Budget Overspend Alert System - Fiori UI5</title>
+    <link rel="stylesheet" type="text/css" href="css/fiori-style.css">
+    <link rel="icon" type="image/x-icon" href="https://sapui5.hana.ondemand.com/resources/sap/ui/core/themes/sap_horizon/img/favicon.ico">
     <script
         id="sap-ui-bootstrap"
         src="https://sapui5.hana.ondemand.com/1.138.1/resources/sap-ui-core.js"
         data-sap-ui-theme="sap_horizon"
+        data-sap-ui-libs="sap.m,sap.f,sap.tnt,sap.suite.ui.commons"
         data-sap-ui-resourceroots='{
             "budget.alert.budget": "./"
         }'
@@ -21,9 +18,10 @@
         data-sap-ui-compatVersion="edge"
         data-sap-ui-async="true"
         data-sap-ui-frameOptions="trusted"
+        data-sap-ui-preload=""
     ></script>
 </head>
-<body class="sapUiBody sapUiSizeCompact" id="content">
+<body class="sapUiBody sapUiSizeCompact budgetApp" id="content">
     <div
         data-sap-ui-component
         data-name="budget.alert.budget"

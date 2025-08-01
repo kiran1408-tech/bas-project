@@ -9,12 +9,6 @@
     },
     "title": "{{appTitle}}",
     "description": "{{appDescription}}",
-    "resources": "resources.json",
-    "sourceTemplate": {
-      "id": "@sap/generator-fiori:basic",
-      "version": "1.18.3",
-      "toolsId": "96ac39cd-6881-4dd1-8b84-2bbf50ba87a0"
-    },
     "dataSources": {
       "mainService": {
         "uri": "/odata/v4/budget/",
@@ -56,19 +50,22 @@
       "cozy": true
     },
     "models": {
-      "i18n": {
-        "type": "sap.ui.model.resource.ResourceModel",
-        "settings": {
-          "bundleName": "budget.alert.budget.i18n.i18n"
-        }
-      },
       "": {
         "dataSource": "mainService",
-        "preload": true,
+        "type": "sap.ui.model.odata.v4.ODataModel",
         "settings": {
           "operationMode": "Server",
           "autoExpandSelect": true,
-          "earlyRequests": true
+          "earlyRequests": true,
+          "groupId": "$direct"
+        }
+      },
+      "i18n": {
+        "type": "sap.ui.model.resource.ResourceModel",
+        "settings": {
+          "bundleName": "budget.alert.budget.i18n.i18n",
+          "supportedLocales": ["", "en", "en_GB"],
+          "fallbackLocale": ""
         }
       }
     },
@@ -81,29 +78,50 @@
     },
     "routing": {
       "config": {
-        "routerClass": "sap.m.routing.Router",
+        "routerClass": "sap.ui.core.routing.Router",
         "controlAggregation": "pages",
         "controlId": "app",
         "transition": "slide",
         "type": "View",
         "viewType": "XML",
         "path": "budget.alert.budget.view",
-        "async": true,
-        "viewPath": "budget.alert.budget.view"
+        "async": true
       },
       "routes": [
         {
           "name": "RouteBudgetAlert",
-          "pattern": ":?query:",
-          "target": [
-            "TargetBudgetAlert"
-          ]
+          "pattern": "",
+          "target": "TargetBudgetAlert"
+        },
+        {
+          "name": "predictions",
+          "pattern": "predictions/{projectID}",
+          "target": "TargetPredictions"
+        },
+        {
+          "name": "aianalysis",
+          "pattern": "aianalysis/{projectID}",
+          "target": "TargetAIAnalysis"
         }
       ],
       "targets": {
         "TargetBudgetAlert": {
           "id": "BudgetAlert",
-          "name": "BudgetAlert"
+          "name": "BudgetAlert",
+          "controlAggregation": "pages",
+          "controlId": "app"
+        },
+        "TargetPredictions": {
+          "id": "Predictions",
+          "name": "Predictions",
+          "controlAggregation": "pages",
+          "controlId": "app"
+        },
+        "TargetAIAnalysis": {
+          "id": "AIAnalysis",
+          "name": "AIAnalysis",
+          "controlAggregation": "pages",
+          "controlId": "app"
         }
       }
     },

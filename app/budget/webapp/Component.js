@@ -16,6 +16,7 @@ sap.ui.define([
             // call the base component's init function
             UIComponent.prototype.init.apply(this, arguments);
 
+            // Model is now configured in manifest.json
             // set the device model
             this.setModel(models.createDeviceModel(), "device");
 

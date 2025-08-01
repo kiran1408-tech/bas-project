@@ -1,20 +1,24 @@
 sap.ui.define([
     "sap/ui/core/mvc/Controller",
     "sap/m/MessageBox",
+    "sap/m/MessageToast",
+    "sap/m/Button",
     "sap/ui/model/odata/v4/ODataModel",
     "sap/ui/model/json/JSONModel",
     "sap/ui/model/Filter",
-    "sap/ui/model/FilterOperator"
-], function (Controller, MessageBox, ODataModel, JSONModel, Filter, FilterOperator) {
+    "sap/ui/model/FilterOperator",
+    "sap/m/BusyDialog"
+], function (Controller, MessageBox, MessageToast, Button, ODataModel, JSONModel, Filter, FilterOperator, BusyDialog) {
     "use strict";
 
     return Controller.extend("budget.alert.budget.controller.BudgetAlert", {
 
         onInit: function () {
-            const oModel = new ODataModel({
-                serviceUrl: "/odata/v4/budget/"
-            });
-            this.getView().setModel(oModel);
+            // Remove the manual model creation since it's now in manifest.json
+            // const oModel = new ODataModel({
+            //     serviceUrl: "/odata/v4/budget/"
+            // });
+            // this.getView().setModel(oModel);
             
             // Dialog model for form data
             const oDialogModel = new JSONModel({});
@@ -24,17 +28,44 @@ sap.ui.define([
         },
 
         onSelectionChange: function () {
-            const oTable = this.byId("budgetTable");
-            const bSelected = oTable.getSelectedItem() !== null;
+            const oTable = this.byId("budgetAlertTable");
+            const oSelectedItem = oTable.getSelectedItem();
+            const bSelected = oSelectedItem !== null;
             
-            this.byId("editBtn").setEnabled(bSelected);
-            this.byId("deleteBtn").setEnabled(bSelected);
-            this.byId("analyzeBtn").setEnabled(bSelected);
+            this.byId("budgetAlertEditBtn").setEnabled(bSelected);
+            this.byId("budgetAlertDeleteBtn").setEnabled(bSelected);
+            this.byId("budgetAlertAnalyzeBtn").setEnabled(bSelected);
+
+            // Reset analyze button to original state when selection changes
+            this._resetAnalyzeButton();
+        },
+
+        _resetAnalyzeButton: function() {
+            const oAnalyzeBtn = this.byId("analyzeBtn");
+            if (oAnalyzeBtn) {
+                // Reset to original analyze button
+                oAnalyzeBtn.setText("Analyze Risk");
+                oAnalyzeBtn.setIcon("sap-icon://trend-up");
+                oAnalyzeBtn.setType("Emphasized");
+
+                // Remove view analysis handler and restore analyze handler
+                oAnalyzeBtn.detachPress(this.onViewAnalysis, this);
+                oAnalyzeBtn.attachPress(this.onAnalyze, this);
+
+                // Clear stored project ID
+                this._analyzedProjectID = null;
+            }
         },
 
         onCreate: function () {
             this._isEditMode = false;
-            const oDialog = this.byId("budgetDialog");
+            const oDialog = this.byId("budgetAlertDialog");
+            
+            if (!oDialog) {
+                console.error("Dialog not found!");
+                return;
+            }
+            
             oDialog.setTitle("Create Budget");
             
             // Clear dialog model with proper structure
@@ -47,12 +78,12 @@ sap.ui.define([
             });
             
             // Enable project ID input for create
-            this.byId("projectIdInput").setEnabled(true);
+            this.byId("budgetAlertProjectIdInput").setEnabled(true);
             oDialog.open();
         },
 
         onEdit: function () {
-            const oTable = this.byId("budgetTable");
+            const oTable = this.byId("budgetAlertTable");
             const oSelectedItem = oTable.getSelectedItem();
             
             if (!oSelectedItem) {
@@ -61,12 +92,20 @@ sap.ui.define([
             }
             
             this._isEditMode = true;
-            const oDialog = this.byId("budgetDialog");
+            const oDialog = this.byId("budgetAlertDialog");
+            
+            if (!oDialog) {
+                console.error("Dialog not found!");
+                return;
+            }
+            
             oDialog.setTitle("Edit Budget");
             
             // Get selected data
             const oContext = oSelectedItem.getBindingContext();
             const oData = oContext.getObject();
+            
+            console.log("Editing data:", oData);
             
             // Set dialog model with selected data
             this.getView().getModel("dialog").setData({
@@ -77,12 +116,13 @@ sap.ui.define([
                 ProjectManagerEmail: oData.ProjectManagerEmail
             });
             
-            this.byId("projectIdInput").setEnabled(false);
+            // Disable project ID input for edit
+            this.byId("budgetAlertProjectIdInput").setEnabled(false);
             oDialog.open();
         },
 
         onDelete: function () {
-            const oTable = this.byId("budgetTable");
+            const oTable = this.byId("budgetAlertTable");
             const oSelectedItem = oTable.getSelectedItem();
             
             if (!oSelectedItem) {
@@ -111,88 +151,75 @@ sap.ui.define([
             const oDialogModel = this.getView().getModel("dialog");
             const oData = oDialogModel.getData();
             
-            // Enhanced validation
             if (!oData.ProjectID || !oData.Department || !oData.AllocatedBudget) {
-                MessageBox.error("Please fill all required fields (Project ID, Department, Allocated Budget).");
-                return;
-            }
-            
-            // Validate budget is a number
-            if (isNaN(parseFloat(oData.AllocatedBudget)) || parseFloat(oData.AllocatedBudget) <= 0) {
-                MessageBox.error("Please enter a valid budget amount.");
+                MessageBox.error("Please fill all required fields.");
                 return;
             }
             
             const oModel = this.getView().getModel();
             
             if (this._isEditMode) {
-                // Update existing budget
-                const oTable = this.byId("budgetTable");
+                // Edit mode
+                const oTable = this.byId("budgetAlertTable");
                 const oSelectedItem = oTable.getSelectedItem();
+                
+                if (!oSelectedItem) {
+                    MessageBox.error("No item selected for editing.");
+                    return;
+                }
+                
                 const oContext = oSelectedItem.getBindingContext();
                 
                 try {
-                    // Set properties one by one with error handling
-                    if (oContext && oContext.setProperty) {
-                        oContext.setProperty("Department", oData.Department);
-                        oContext.setProperty("AllocatedBudget", parseFloat(oData.AllocatedBudget));
-                        oContext.setProperty("TimePeriod", oData.TimePeriod || "");
-                        oContext.setProperty("ProjectManagerEmail", oData.ProjectManagerEmail || "");
-                    }
+                    // Update properties
+                    oContext.setProperty("Department", oData.Department);
+                    oContext.setProperty("AllocatedBudget", parseFloat(oData.AllocatedBudget));
+                    oContext.setProperty("TimePeriod", oData.TimePeriod || "");
+                    oContext.setProperty("ProjectManagerEmail", oData.ProjectManagerEmail || "");
                     
-                    // Show success message and close dialog immediately
-                    MessageBox.success("Budget updated successfully.");
-                    this.byId("budgetDialog").close();
-                    this.byId("budgetTable").removeSelections();
-                    this.onSelectionChange();
-                    
-                } catch (error) {
-                    console.error("Edit error:", error);
-                    // Don't show error message since the update actually works
-                    // Just close the dialog
-                    this.byId("budgetDialog").close();
-                    this.byId("budgetTable").removeSelections();
-                    this.onSelectionChange();
-                }
-            } else {
-                // Create new budget (unchanged)
-                try {
-                    const oListBinding = oModel.bindList("/Budgets");
-                    
-                    const newBudget = {
-                        ProjectID: oData.ProjectID.toString(),
-                        Department: oData.Department.toString(),
-                        AllocatedBudget: parseFloat(oData.AllocatedBudget),
-                        TimePeriod: oData.TimePeriod ? oData.TimePeriod.toString() : "",
-                        ProjectManagerEmail: oData.ProjectManagerEmail ? oData.ProjectManagerEmail.toString() : ""
-                    };
-                    
-                    const oContext = oListBinding.create(newBudget);
-                    
-                    oContext.created().then(() => {
-                        MessageBox.success("Budget created successfully.");
-                        this.byId("budgetDialog").close();
-                        this.byId("budgetTable").getBinding("items").refresh();
-                        this.byId("budgetTable").removeSelections();
+                    // Submit changes
+                    oModel.submitBatch("updateGroup").then(() => {
+                        MessageBox.success("Budget updated successfully.");
+                        this.byId("budgetAlertDialog").close();
+                        this.byId("budgetAlertTable").removeSelections();
                         this.onSelectionChange();
                     }).catch(err => {
-                        console.error("Create error:", err);
-                        MessageBox.error("Create failed: " + (err.message || "Unknown error"));
+                        console.error("Update failed:", err);
+                        MessageBox.error("Update failed: " + err.message);
                     });
                     
                 } catch (error) {
-                    console.error("Exception during create:", error);
-                    MessageBox.error("Create failed: " + error.message);
+                    console.error("Edit error:", error);
+                    MessageBox.error("Edit failed: " + error.message);
                 }
+            } else {
+                // Create mode
+                const oListBinding = oModel.bindList("/Budgets");
+                const newBudget = {
+                    ProjectID: oData.ProjectID,
+                    Department: oData.Department,
+                    AllocatedBudget: parseFloat(oData.AllocatedBudget),
+                    TimePeriod: oData.TimePeriod || "",
+                    ProjectManagerEmail: oData.ProjectManagerEmail || ""
+                };
+                
+                const oContext = oListBinding.create(newBudget);
+                oContext.created().then(() => {
+                    MessageBox.success("Budget created successfully.");
+                    this.byId("budgetAlertDialog").close();
+                    this.byId("budgetAlertTable").getBinding("items").refresh();
+                }).catch(err => {
+                    MessageBox.error("Create failed: " + err.message);
+                });
             }
         },
 
         onCancel: function () {
-            this.byId("budgetDialog").close();
+            this.byId("budgetAlertDialog").close();
         },
 
         onAnalyze: function () {
-            const oTable = this.byId("budgetTable");
+            const oTable = this.byId("budgetAlertTable");
             const oSelectedItem = oTable.getSelectedItem();
 
             if (!oSelectedItem) {
@@ -201,74 +228,232 @@ sap.ui.define([
             }
 
             const projectID = oSelectedItem.getBindingContext().getProperty("ProjectID");
-            console.log("Analyzing project:", projectID);
-            
-            // Show loading message
-            MessageBox.information("Analyzing overspend risk... Please wait.");
-            
+            console.log("🔍 ANALYZE BUTTON CLICKED - Project:", projectID);
+
+            // Show first message toast: "Record analyzing please wait"
+            MessageToast.show("Record analyzing please wait...", {
+                duration: 3000,
+                width: "20em"
+            });
+
             const oModel = this.getView().getModel();
-            
-            // Call the unbound action
+
+            // Call the AI analysis
             const oAction = oModel.bindContext(`/analyzeOverspend(...)`);
             oAction.setParameter("projectID", projectID);
-            
+
             oAction.execute()
                 .then(() => {
-                    console.log("Analysis completed successfully");
-                    MessageBox.success("Analysis completed successfully! Check Predictions table or email for results.");
+                    console.log("✅ Analysis completed successfully");
+
+                    // Show second message toast: "Analysis completed"
+                    MessageToast.show("Analysis completed! Click 'View Analysis' to see results.", {
+                        duration: 3000,
+                        width: "30em"
+                    });
+
+                    // Enable the View Analysis button
+                    this._showAnalysisButton(projectID);
                 })
                 .catch(err => {
-                    console.error("Analysis failed:", err);
-                    MessageBox.error("Analysis failed: " + (err.message || "Please check if spend data exists for this project."));
+                    console.error("❌ Analysis failed:", err);
+                    MessageToast.show("Analysis failed: " + (err.message || "Please try again"), {
+                        duration: 4000,
+                        width: "25em"
+                    });
                 });
         },
 
-        onSearch: function () {
+        _showAnalysisButton: function(projectID) {
+            // Store the analyzed project ID
+            this._analyzedProjectID = projectID;
+
+            // Show a "View Analysis" button or enable navigation
             const oTable = this.byId("budgetTable");
-            const oBinding = oTable.getBinding("items");
-            
-            if (!oBinding) {
-                console.error("Table binding not found");
+            const oSelectedItem = oTable.getSelectedItem();
+
+            if (oSelectedItem) {
+                // Add a visual indicator that analysis is complete
+                const oContext = oSelectedItem.getBindingContext();
+                if (oContext) {
+                    // You could add a property to indicate analysis is ready
+                    console.log("✅ Analysis ready for project:", projectID);
+
+                    // Show a dialog with analysis results and navigation option
+                    this._showAnalysisDialog(projectID);
+                }
+            }
+        },
+
+        _showAnalysisDialog: function(projectID) {
+            const oDialog = new sap.m.Dialog({
+                title: "AI Analysis Complete",
+                type: "Message",
+                content: [
+                    new sap.m.Text({
+                        text: `AI analysis for project ${projectID} has been completed successfully. Would you like to view the detailed analysis results?`
+                    })
+                ],
+                beginButton: new sap.m.Button({
+                    text: "View Analysis",
+                    type: "Emphasized",
+                    press: () => {
+                        oDialog.close();
+                        this._navigateToPredictions(projectID);
+                    }
+                }),
+                endButton: new sap.m.Button({
+                    text: "Later",
+                    press: () => {
+                        oDialog.close();
+                    }
+                }),
+                afterClose: () => {
+                    oDialog.destroy();
+                }
+            });
+
+            oDialog.open();
+        },
+
+        _showAnalysisButton: function(projectID) {
+            // Store the analyzed project ID
+            this._analyzedProjectID = projectID;
+
+            // Change the existing Analyze button to View Analysis button
+            const oAnalyzeBtn = this.byId("analyzeBtn");
+            if (oAnalyzeBtn) {
+                oAnalyzeBtn.setText("View Analysis");
+                oAnalyzeBtn.setIcon("sap-icon://detail-view");
+                oAnalyzeBtn.setType("Success");
+
+                // Remove old press handler and add new one
+                oAnalyzeBtn.detachPress(this.onAnalyze, this);
+                oAnalyzeBtn.attachPress(this.onViewAnalysis, this);
+
+                console.log("✅ Analyze button changed to View Analysis button");
+            }
+        },
+
+        onViewAnalysis: function() {
+            console.log("🔍 View Analysis button clicked!");
+            console.log("🔍 Analyzed Project ID:", this._analyzedProjectID);
+
+            if (!this._analyzedProjectID) {
+                MessageToast.show("No analysis available. Please analyze a project first.");
                 return;
             }
-            
-            const sProjectID = this.byId("searchProjectInput").getValue().trim();
-            const sDepartment = this.byId("searchDeptInput").getValue().trim();
-            const sTimePeriod = this.byId("searchPeriodInput").getValue().trim();
-            
-            console.log("Search values:", { sProjectID, sDepartment, sTimePeriod });
-            
-            // Create filters array
+
+            try {
+                const oRouter = this.getOwnerComponent().getRouter();
+
+                if (!oRouter) {
+                    console.error("❌ Router not available");
+                    MessageToast.show("Navigation error: Router not available");
+                    return;
+                }
+
+                console.log("🚀 Navigating to analysis page for project:", this._analyzedProjectID);
+
+                // Show navigation message
+                MessageToast.show("Opening analysis page...");
+
+                oRouter.navTo("predictions", {
+                    projectID: this._analyzedProjectID
+                });
+
+                console.log("✅ Navigation command sent");
+
+            } catch (error) {
+                console.error("❌ Navigation error:", error);
+                MessageToast.show("Navigation failed: " + error.message);
+            }
+        },
+
+        // Fiori Formatters
+        formatBudgetState: function(sBudget) {
+            if (!sBudget) return "None";
+            const budget = parseFloat(sBudget);
+            if (budget > 200000) return "Error";
+            if (budget > 100000) return "Warning";
+            return "Success";
+        },
+
+        formatRiskState: function(sRiskLevel) {
+            switch(sRiskLevel) {
+                case "High": return "Error";
+                case "Medium": return "Warning";
+                case "Low": return "Success";
+                default: return "None";
+            }
+        },
+
+        formatRiskIcon: function(sRiskLevel) {
+            switch(sRiskLevel) {
+                case "High": return "sap-icon://alert";
+                case "Medium": return "sap-icon://warning";
+                case "Low": return "sap-icon://accept";
+                default: return "sap-icon://question-mark";
+            }
+        },
+
+        formatActionPlan: function(sActionPlan) {
+            if (!sActionPlan) return "";
+            return sActionPlan.replace(/\n/g, "<br/>");
+        },
+
+        // Fiori Event Handlers
+        onRefresh: function() {
+            const oTable = this.byId("budgetAlertTable");
+            if (oTable) {
+                oTable.getBinding("items").refresh();
+                MessageToast.show("Data refreshed successfully!");
+            }
+        },
+
+        onSettings: function() {
+            MessageToast.show("Settings - Feature coming soon!");
+        },
+
+        onExport: function() {
+            MessageToast.show("Export to Excel - Feature coming soon!");
+        },
+
+        onItemPress: function(oEvent) {
+            const oItem = oEvent.getSource();
+            const oContext = oItem.getBindingContext();
+            const sProjectID = oContext.getProperty("ProjectID");
+            MessageToast.show("Project selected: " + sProjectID);
+        },
+
+        onLiveSearch: function () {
+            const oView = this.getView();
+            const oTable = oView.byId("budgetAlertTable");
+        
+            const sProjectID = oView.byId("budgetAlertSearchProjectInput").getValue().trim();
+            const sDepartment = oView.byId("budgetAlertSearchDeptInput").getValue().trim();
+            const sTimePeriod = oView.byId("budgetAlertSearchPeriodInput").getValue().trim();
+        
             const aFilters = [];
-            
+        
             if (sProjectID) {
                 aFilters.push(new Filter("ProjectID", FilterOperator.Contains, sProjectID));
             }
-            
             if (sDepartment) {
                 aFilters.push(new Filter("Department", FilterOperator.Contains, sDepartment));
             }
-            
             if (sTimePeriod) {
                 aFilters.push(new Filter("TimePeriod", FilterOperator.Contains, sTimePeriod));
             }
-            
-            console.log("Applying filters:", aFilters.length);
-            
-            // Apply filters with AND logic
-            if (aFilters.length > 0) {
-                const oCombinedFilter = new Filter({
-                    filters: aFilters,
-                    and: true
-                });
-                oBinding.filter([oCombinedFilter]);
+        
+            const oBinding = oTable.getBinding("items");
+            if (oBinding) {
+                oBinding.filter(aFilters);
             } else {
-                oBinding.filter([]);
+                console.warn("No binding found on the table.");
             }
-            
-            console.log("Filters applied");
-        },
-
+        },        
+        
         onClearSearch: function () {
             this.byId("searchProjectInput").setValue("");
             this.byId("searchDeptInput").setValue("");
@@ -281,6 +466,20 @@ sap.ui.define([
                 oBinding.filter([]);
                 console.log("Filters cleared");
             }
+        },
+
+        _triggerBackgroundAnalysis: function(projectID) {
+            const oModel = this.getView().getModel();
+            const oAction = oModel.bindContext(`/analyzeOverspend(...)`);
+            oAction.setParameter("projectID", projectID);
+            
+            oAction.execute()
+                .then(() => {
+                    console.log("Background analysis completed for:", projectID);
+                })
+                .catch(err => {
+                    console.error("Background analysis failed:", err);
+                });
         }
 
     });
