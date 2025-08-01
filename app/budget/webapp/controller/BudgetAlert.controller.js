@@ -227,41 +227,154 @@ sap.ui.define([
                 return;
             }
 
-            const projectID = oSelectedItem.getBindingContext().getProperty("ProjectID");
-            console.log("🔍 ANALYZE BUTTON CLICKED - Project:", projectID);
-
-            // Show first message toast: "Record analyzing please wait"
-            MessageToast.show("Record analyzing please wait...", {
-                duration: 3000,
-                width: "20em"
+            const oContext = oSelectedItem.getBindingContext();
+            const projectID = oContext.getProperty("ProjectID");
+            
+            // Show loading dialog
+            const oBusyDialog = new BusyDialog({
+                text: "Analyzing project with AI..."
             });
-
+            oBusyDialog.open();
+            
+            // Call the backend AI analysis
             const oModel = this.getView().getModel();
-
-            // Call the AI analysis
-            const oAction = oModel.bindContext(`/analyzeOverspend(...)`);
+            const oAction = oModel.bindContext("/analyzeOverspend(...)");
             oAction.setParameter("projectID", projectID);
-
+            
             oAction.execute()
                 .then(() => {
-                    console.log("✅ Analysis completed successfully");
-
-                    // Show second message toast: "Analysis completed"
-                    MessageToast.show("Analysis completed! Click 'View Analysis' to see results.", {
-                        duration: 3000,
-                        width: "30em"
-                    });
-
-                    // Enable the View Analysis button
-                    this._showAnalysisButton(projectID);
+                    oBusyDialog.close();
+                    // Add small delay to ensure data is saved
+                    setTimeout(() => {
+                        this._fetchAndShowPrediction(projectID);
+                    }, 1000);
                 })
                 .catch(err => {
-                    console.error("❌ Analysis failed:", err);
-                    MessageToast.show("Analysis failed: " + (err.message || "Please try again"), {
-                        duration: 4000,
-                        width: "25em"
-                    });
+                    oBusyDialog.close();
+                    MessageBox.error("AI Analysis failed: " + err.message);
                 });
+        },
+
+        _fetchAndShowPrediction: function(projectID) {
+            const oModel = this.getView().getModel();
+            
+            // Use OData V4 binding to fetch prediction data
+            const oListBinding = oModel.bindList("/Predictions", undefined, undefined, [
+                new Filter("ProjectID", FilterOperator.EQ, projectID)
+            ]);
+            
+            oListBinding.requestContexts().then((aContexts) => {
+                if (aContexts && aContexts.length > 0) {
+                    const prediction = aContexts[0].getObject();
+                    console.log("📊 Fetched Prediction Data:", prediction);
+                    console.log("📊 ActionPlan:", prediction.ActionPlan);
+                    console.log("📊 EscalationLetter:", prediction.EscalationLetter);
+                    this._showAnalysisPopup(projectID, prediction);
+                } else {
+                    console.error("No prediction data found for project " + projectID);
+                    MessageBox.error("No prediction data found for project " + projectID);
+                }
+            }).catch((err) => {
+                console.error("Failed to fetch prediction data:", err);
+                MessageBox.error("Failed to fetch prediction data: " + err.message);
+            });
+        },
+
+        _showAnalysisPopup: function(projectID, predictionData) {
+            console.log("📊 Prediction Data:", predictionData); // Debug log
+            
+            const oDialog = new sap.m.Dialog({
+                title: "AI Analysis Results - Project " + projectID,
+                contentWidth: "80%",
+                contentHeight: "90%",
+                resizable: true,
+                draggable: true,
+                content: [
+                    new sap.m.VBox({
+                        class: "sapUiMediumMargin",
+                        items: [
+                            // Risk Analysis Panel
+                            new sap.m.Panel({
+                                headerText: "AI Risk Analysis",
+                                class: "sapUiResponsiveMargin",
+                                content: [
+                                    new sap.m.VBox({
+                                        class: "sapUiSmallMargin",
+                                        items: [
+                                            new sap.m.HBox({
+                                                alignItems: "Center",
+                                                items: [
+                                                    new sap.m.Label({ text: "Risk Level: " }),
+                                                    new sap.m.ObjectStatus({
+                                                        text: predictionData.RiskLevel || "Unknown",
+                                                        state: predictionData.RiskLevel === "High" ? "Error" : predictionData.RiskLevel === "Medium" ? "Warning" : "Success"
+                                                    })
+                                                ]
+                                            }),
+                                            new sap.m.Label({ text: "Confidence: " + (predictionData.Confidence || "N/A") }),
+                                            new sap.m.Label({ text: "Predicted Date: " + (predictionData.PredictedOverspendDate || "No overspend predicted") })
+                                        ]
+                                    })
+                                ]
+                            }),
+                            
+                            // Action Plan Panel - Enhanced
+                            new sap.m.Panel({
+                                headerText: "AI Recommended Actions",
+                                class: "sapUiResponsiveMargin",
+                                expanded: true,
+                                content: [
+                                    new sap.m.ScrollContainer({
+                                        height: "300px",
+                                        vertical: true,
+                                        content: [
+                                            new sap.m.FormattedText({
+                                                htmlText: predictionData.ActionPlan ? 
+                                                    predictionData.ActionPlan
+                                                        .replace(/\n\s*\n/g, "<br/><br/>")  // Double line breaks
+                                                        .replace(/\n/g, "<br/>")           // Single line breaks
+                                                        .replace(/\t/g, "&nbsp;&nbsp;&nbsp;&nbsp;")
+                                                        .replace(/\s+/g, " ")              // Multiple spaces to single
+                                                        .trim() : 
+                                                    "<em>No action plan available</em>",
+                                                class: "sapUiSmallMargin"
+                                            })
+                                        ]
+                                    })
+                                ]
+                            }),
+                            
+                            // Escalation Letter Panel - Enhanced
+                            new sap.m.Panel({
+                                headerText: "AI Generated Escalation Letter",
+                                class: "sapUiResponsiveMargin",
+                                expanded: true,
+                                content: [
+                                    new sap.m.ScrollContainer({
+                                        height: "300px",
+                                        vertical: true,
+                                        content: [
+                                            new sap.m.FormattedText({
+                                                htmlText: predictionData.EscalationLetter ? 
+                                                    predictionData.EscalationLetter
+                                                        .replace(/\n\s*\n/g, "<br/><br/>")  // Double line breaks
+                                                        .replace(/\n/g, "<br/>")           // Single line breaks
+                                                        .replace(/\t/g, "&nbsp;&nbsp;&nbsp;&nbsp;")
+                                                        .replace(/\s+/g, " ")              // Multiple spaces to single
+                                                        .trim() : 
+                                                    "<em>No escalation letter available</em>",
+                                                class: "sapUiSmallMargin"
+                                            })
+                                        ]
+                                    })
+                                ]
+                            })
+                        ]
+                    })
+                ]
+            });
+
+            oDialog.open();
         },
 
         _showAnalysisButton: function(projectID) {
@@ -455,11 +568,11 @@ sap.ui.define([
         },        
         
         onClearSearch: function () {
-            this.byId("searchProjectInput").setValue("");
-            this.byId("searchDeptInput").setValue("");
-            this.byId("searchPeriodInput").setValue("");
+            this.byId("budgetAlertSearchProjectInput").setValue("");
+            this.byId("budgetAlertSearchDeptInput").setValue("");
+            this.byId("budgetAlertSearchPeriodInput").setValue("");
             
-            const oTable = this.byId("budgetTable");
+            const oTable = this.byId("budgetAlertTable");
             const oBinding = oTable.getBinding("items");
             
             if (oBinding) {

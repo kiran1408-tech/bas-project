@@ -1,10 +1,18 @@
 const axios = require('axios');
 require('dotenv').config();
 
-async function callGroqWithRetry(prompt, retries = 3, delay = 1000) {
+async function callGroqWithRetry(userPrompt, retries = 3, delay = 1000) {
   for (let i = 0; i < retries; i++) {
     try {
       console.log(`🔄 Groq AI Attempt ${i + 1}`);
+
+      const systemPrompt = `
+You are a senior financial AI assistant. Analyze this budget data and return ONLY valid JSON without any markdown formatting or extra text:
+
+${userPrompt}
+
+IMPORTANT: Return only the JSON object, no markdown blocks, no explanations, no extra text.
+      `;
 
       const response = await axios.post('https://api.groq.com/openai/v1/chat/completions', {
         messages: [
@@ -14,7 +22,7 @@ async function callGroqWithRetry(prompt, retries = 3, delay = 1000) {
           },
           {
             role: "user",
-            content: prompt
+            content: systemPrompt
           }
         ],
         model: "llama-3.3-70b-versatile",
@@ -31,11 +39,33 @@ async function callGroqWithRetry(prompt, retries = 3, delay = 1000) {
 
       if (!rawText) throw new Error("Empty response from Groq");
 
-      // 🧹 Clean the response: extract only the JSON content
-      const jsonMatch = rawText.match(/\{[\s\S]*?\}/); // Matches the first {...} block
-      if (!jsonMatch) throw new Error("No valid JSON found in Groq output");
+      console.log('Raw Groq Response:', rawText);
 
-      const cleanJson = jsonMatch[0];
+      // Clean and extract JSON more reliably
+      let cleanJson = rawText
+        .replace(/```json/gi, '')
+        .replace(/```/gi, '')
+        .trim();
+
+      // Find the JSON object boundaries
+      const startBrace = cleanJson.indexOf('{');
+      if (startBrace === -1) throw new Error("No opening brace found");
+
+      let braceCount = 0;
+      let endBrace = -1;
+      
+      for (let i = startBrace; i < cleanJson.length; i++) {
+        if (cleanJson[i] === '{') braceCount++;
+        if (cleanJson[i] === '}') braceCount--;
+        if (braceCount === 0) {
+          endBrace = i;
+          break;
+        }
+      }
+
+      if (endBrace === -1) throw new Error("No closing brace found");
+      
+      cleanJson = cleanJson.substring(startBrace, endBrace + 1);
 
       console.log('✅ Groq AI Success\n---\n' + cleanJson + '\n---');
       return cleanJson;

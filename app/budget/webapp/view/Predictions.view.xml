@@ -1,0 +1,65 @@
+<mvc:View controllerName="budget.alert.budget.controller.Predictions"
+    xmlns:mvc="sap.ui.core.mvc"
+    xmlns="sap.m"
+    xmlns:f="sap.f"
+    xmlns:core="sap.ui.core">
+
+    <f:DynamicPage id="predictionsPage" headerExpanded="true">
+        <f:title>
+            <f:DynamicPageTitle id="predictionsPageTitle">
+                <f:heading>
+                    <Title id="predictionsTitle" text="AI Analysis Results" level="H1" />
+                </f:heading>
+                <f:actions>
+                    <Button id="backToBudgetBtn" text="Back to Budget List" icon="sap-icon://nav-back" press="onBack" type="Emphasized" />
+                </f:actions>
+            </f:DynamicPageTitle>
+        </f:title>
+
+        <f:content>
+            <VBox id="predictionsContent" class="sapUiMediumMargin">
+                
+                <!-- Project Info Card -->
+                <Panel id="projectInfoPanel" headerText="Project Information" class="sapUiResponsiveMargin">
+                    <content>
+                        <VBox id="projectInfoVBox" class="sapUiSmallMargin">
+                            <Label id="projectIdLabel" text="Project ID: {view>/ProjectID}" />
+                            <Label id="departmentLabel" text="Department: {view>/Department}" />
+                            <Label id="budgetLabel" text="Allocated Budget: ₹{view>/AllocatedBudget}" />
+                            <Label id="timePeriodLabel" text="Time Period: {view>/TimePeriod}" />
+                        </VBox>
+                    </content>
+                </Panel>
+
+                <!-- Risk Analysis Card -->
+                <Panel id="riskAnalysisPanel" headerText="Risk Analysis" class="sapUiResponsiveMargin">
+                    <content>
+                        <VBox id="riskAnalysisVBox" class="sapUiSmallMargin">
+                            <HBox id="riskLevelHBox" alignItems="Center">
+                                <Label id="riskLevelText" text="Risk Level: " />
+                                <ObjectStatus id="riskStatus" text="{view>/RiskLevel}" state="{path: 'view>/RiskLevel', formatter: '.formatRiskState'}" icon="{path: 'view>/RiskLevel', formatter: '.formatRiskIcon'}" />
+                            </HBox>
+                            <Label id="confidenceLabel" text="Confidence: {view>/Confidence}" />
+                            <Label id="predictedDateLabel" text="Predicted Overspend Date: {view>/PredictedOverspendDate}" />
+                        </VBox>
+                    </content>
+                </Panel>
+
+                <!-- Action Plan Card -->
+                <Panel id="actionPlanPanel" headerText="Recommended Actions" class="sapUiResponsiveMargin">
+                    <content>
+                        <FormattedText id="actionPlanText" htmlText="{path: 'view>/ActionPlan', formatter: '.formatActionPlan'}" class="sapUiSmallMargin" />
+                    </content>
+                </Panel>
+
+                <!-- Escalation Letter Card -->
+                <Panel id="escalationPanel" headerText="Escalation Letter" class="sapUiResponsiveMargin">
+                    <content>
+                        <FormattedText id="escalationText" htmlText="{path: 'view>/EscalationLetter', formatter: '.formatActionPlan'}" class="sapUiSmallMargin" />
+                    </content>
+                </Panel>
+
+            </VBox>
+        </f:content>
+    </f:DynamicPage>
+</mvc:View>
