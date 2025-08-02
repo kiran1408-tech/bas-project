@@ -1,7 +1,10 @@
 sap.ui.define([
     "sap/ui/core/mvc/Controller",
-    "sap/m/MessageToast"
-], function (Controller, MessageToast) {
+    "sap/m/MessageToast",
+    "sap/m/MessageBox",
+    "sap/ui/model/Filter",
+    "sap/ui/model/FilterOperator"
+], function (Controller, MessageToast, MessageBox, Filter, FilterOperator) {
     "use strict";
 
     return Controller.extend("budget.alert.budget.controller.Predictions", {
@@ -20,27 +23,51 @@ sap.ui.define([
         _loadPredictionData: function (sProjectID) {
             console.log("📊 Loading prediction data for:", sProjectID);
             
-            // Create mock data for now since we're not running AI predictions
-            const mockData = {
-                ProjectID: sProjectID,
-                Department: "IT",
-                AllocatedBudget: 150000,
-                TimePeriod: "Q1 2024",
-                RiskLevel: "Medium",
-                Confidence: "85%",
-                PredictedOverspendDate: "2024-03-15",
-                ActionPlan: "Monitor spending closely and review budget allocation",
-                EscalationLetter: "Dear Manager, This project requires attention due to medium risk level..."
-            };
+            const oModel = this.getView().getModel();
             
-            const oViewModel = new sap.ui.model.json.JSONModel(mockData);
-            this.getView().setModel(oViewModel, "view");
-            this.getView().bindElement({
-                path: "/",
-                model: "view"
+            const oListBinding = oModel.bindList("/Predictions", undefined, undefined, [
+                new Filter("ProjectID", FilterOperator.EQ, sProjectID)
+            ]);
+            
+            oListBinding.requestContexts().then((aContexts) => {
+                if (aContexts && aContexts.length > 0) {
+                    const prediction = aContexts[0].getObject();
+                    console.log("✅ Real prediction data loaded:", prediction);
+                    
+                    const oBudgetBinding = oModel.bindList("/Budgets", undefined, undefined, [
+                        new Filter("ProjectID", FilterOperator.EQ, sProjectID)
+                    ]);
+                    
+                    oBudgetBinding.requestContexts().then((aBudgetContexts) => {
+                        let budgetData = {};
+                        if (aBudgetContexts && aBudgetContexts.length > 0) {
+                            budgetData = aBudgetContexts[0].getObject();
+                        }
+                        
+                        const combinedData = {
+                            ...prediction,
+                            Department: budgetData.Department || "Unknown",
+                            AllocatedBudget: budgetData.AllocatedBudget || 0,
+                            TimePeriod: budgetData.TimePeriod || "Unknown"
+                        };
+                        
+                        const oViewModel = new sap.ui.model.json.JSONModel(combinedData);
+                        this.getView().setModel(oViewModel, "view");
+                        this.getView().bindElement({
+                            path: "/",
+                            model: "view"
+                        });
+                        
+                    },bind(this));
+                    
+                } else {
+                    console.error("❌ No prediction data found for project " + sProjectID);
+                    MessageBox.error("No AI prediction found for this project. Please run analysis first.");
+                }
+            },bind(this)).catch((err) => {
+                console.error("❌ Failed to load prediction data:", err);
+                MessageBox.error("Failed to load prediction data: " + err.message);
             });
-            
-            console.log("✅ Mock prediction data loaded");
         },
 
         onBack: function () {
@@ -48,7 +75,6 @@ sap.ui.define([
             oRouter.navTo("RouteBudgetAlert");
         },
 
-        // Formatters
         formatRiskState: function(sRiskLevel) {
             switch(sRiskLevel) {
                 case "High": return "Error";

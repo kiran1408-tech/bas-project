@@ -46,16 +46,20 @@
                 </Panel>
 
                 <!-- Action Plan Card -->
-                <Panel id="actionPlanPanel" headerText="Recommended Actions" class="sapUiResponsiveMargin">
+                <Panel id="actionPlanPanel" headerText="AI Generated Action Plan" class="sapUiResponsiveMargin" expanded="true">
                     <content>
-                        <FormattedText id="actionPlanText" htmlText="{path: 'view>/ActionPlan', formatter: '.formatActionPlan'}" class="sapUiSmallMargin" />
+                        <ScrollContainer height="300px" vertical="true">
+                            <FormattedText htmlText="{path: 'view>/ActionPlan', formatter: '.formatActionPlan'}" class="sapUiSmallMargin" />
+                        </ScrollContainer>
                     </content>
                 </Panel>
 
                 <!-- Escalation Letter Card -->
-                <Panel id="escalationPanel" headerText="Escalation Letter" class="sapUiResponsiveMargin">
+                <Panel id="escalationPanel" headerText="AI Generated Escalation Letter" class="sapUiResponsiveMargin" expanded="true">
                     <content>
-                        <FormattedText id="escalationText" htmlText="{path: 'view>/EscalationLetter', formatter: '.formatActionPlan'}" class="sapUiSmallMargin" />
+                        <ScrollContainer height="300px" vertical="true">
+                            <FormattedText htmlText="{path: 'view>/EscalationLetter', formatter: '.formatActionPlan'}" class="sapUiSmallMargin" />
+                        </ScrollContainer>
                     </content>
                 </Panel>
 

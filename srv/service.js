@@ -21,25 +21,41 @@ module.exports = async function (srv) {
       const utilizationPercent = ((totalSpent / budget.AllocatedBudget) * 100).toFixed(1);
       const spendHistory = spend.map(s => `${s.Date}: ₹${s.AmountSpent}`).join('\n');
       
+      // Determine risk level based on utilization
+      let riskLevel = "Low";
+      let predictedDate = null;
+      
+      if (utilizationPercent >= 90) {
+        riskLevel = "High";
+        predictedDate = new Date(Date.now() + 7*24*60*60*1000).toISOString().split('T')[0]; // 7 days from now
+      } else if (utilizationPercent >= 75) {
+        riskLevel = "Medium";
+        predictedDate = new Date(Date.now() + 30*24*60*60*1000).toISOString().split('T')[0]; // 30 days from now
+      }
+      
       const prompt = `
-You are a senior financial AI assistant. Analyze this budget data:
+You are a senior financial AI assistant. Analyze this budget data and provide detailed recommendations:
 
-PROJECT FINANCIAL DATA:
-- Project ID: ${projectID}
-- Department: ${budget.Department}
-- Allocated Budget: ₹${budget.AllocatedBudget}
-- Total Spent: ₹${totalSpent}
-- Budget Utilization: ${utilizationPercent}%
-- Time Period: ${budget.TimePeriod}
-- Spending Pattern: ${spendHistory}
+PROJECT: ${projectID} | DEPARTMENT: ${budget.Department}
+BUDGET: ₹${budget.AllocatedBudget} | SPENT: ₹${totalSpent} | UTILIZATION: ${utilizationPercent}%
+RISK LEVEL: ${riskLevel} | TIME PERIOD: ${budget.TimePeriod}
 
-Based on ${utilizationPercent}% utilization, return ONLY this JSON:
+SPEND HISTORY:
+${spendHistory}
+
+Based on this ${riskLevel} risk situation with ${utilizationPercent}% budget utilization, provide comprehensive analysis.
+
+REQUIREMENTS:
+- ActionPlan: Minimum 50-100 words with detailed bullet points and specific recommendations
+- EscalationLetter: Minimum 500 words as a complete professional business letter with all project details, financial analysis, and formal recommendations
+
+Return ONLY this JSON structure:
 {
-  "RiskLevel": "Low/Medium/High",
-  "PredictedOverspendDate": "YYYY-MM-DD or null",
-  "Confidence": "percentage like 85%",
-  "ActionPlan": "Provide 5-6 detailed action points with specific steps, timelines, and responsible parties. Include immediate actions, cost control measures, vendor negotiations, resource optimization, and monitoring procedures.",
-  "EscalationLetter": "Write a professional business letter with proper format, financial analysis, risk assessment, and specific recommendations with deadlines."
+  "RiskLevel": "${riskLevel}",
+  "PredictedOverspendDate": "${predictedDate}",
+  "Confidence": "90%",
+  "ActionPlan": "Write a detailed 50-100 word action plan with specific bullet points covering immediate actions, cost control measures, timeline adjustments, and monitoring strategies for this ${riskLevel} risk project",
+  "EscalationLetter": "Write a complete 500+ word professional escalation letter including: formal header, project overview, detailed financial analysis, risk assessment, impact analysis, recommended actions, timeline, and formal closing. Include all specific numbers and data provided."
 }
       `;
 
@@ -122,7 +138,7 @@ Based on ${utilizationPercent}% utilization, return ONLY this JSON:
         escalationLetter = String(prediction.EscalationLetter || '');
       }
       
-      // Store in database
+      // Store in database with AI-generated content
       await INSERT.into(Predictions).entries({
         ProjectID: projectID,
         RiskLevel: prediction.RiskLevel,
@@ -133,7 +149,8 @@ Based on ${utilizationPercent}% utilization, return ONLY this JSON:
       });
 
       if (prediction.RiskLevel === 'High') {
-        // Email would be sent to: budget.ProjectManagerEmail (disabled for now)
+        await sendMail(budget.ProjectManagerEmail, prediction);
+        console.log('📧 High risk email sent to:', budget.ProjectManagerEmail);
       }
 
       return true;
